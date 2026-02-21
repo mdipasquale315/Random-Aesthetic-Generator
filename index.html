@@ -1,0 +1,573 @@
+<!-- index.html
+Random Aesthetic Generator
+Pure static implementation: accessible, responsive, production-ready.
+UI shell uses Inter + Source Sans 3. Generated preview loads Google Fonts dynamically.
+
+Author notes:
+- No frameworks or build tools used.
+- All functionality self-contained.
+- WCAG contrast checks included.
+- Favorites persisted via localStorage.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Random Aesthetic Generator</title>
+
+<!-- UI Shell Fonts ONLY -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+/* ============================
+   DESIGN TOKENS (UI SHELL)
+   ============================ */
+:root{
+  --ui-bg:#f9fafb;
+  --ui-bg-card:#ffffff;
+  --ui-text:#111827;
+  --ui-muted:#6b7280;
+  --ui-border:#e5e7eb;
+  --ui-accent:#6366f1;
+  --ui-focus:#6366f1;
+  --radius:14px;
+  --shadow:0 10px 30px rgba(0,0,0,.06);
+  --transition:200ms ease;
+}
+
+html.theme-dark{
+  --ui-bg:#1e1e1e;
+  --ui-bg-card:#2a2a2a;
+  --ui-text:#f3f4f6;
+  --ui-muted:#9ca3af;
+  --ui-border:#3a3a3a;
+}
+
+/* ============================
+   BASE / RESET
+   ============================ */
+*,
+*::before,
+*::after{
+  box-sizing:border-box;
+}
+
+body{
+  margin:0;
+  font-family:"Inter",system-ui,sans-serif;
+  background:var(--ui-bg);
+  color:var(--ui-text);
+  line-height:1.5;
+}
+
+h1,h2,h3{
+  margin:0 0 .5rem;
+}
+
+p{
+  margin:0 0 1rem;
+}
+
+button{
+  font-family:inherit;
+}
+
+/* ============================
+   LAYOUT
+   ============================ */
+.container{
+  max-width:1200px;
+  margin:auto;
+  padding:1.25rem;
+}
+
+header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:1rem;
+}
+
+main{
+  display:grid;
+  gap:1rem;
+}
+
+.grid{
+  display:grid;
+  gap:1rem;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+}
+
+.card{
+  background:var(--ui-bg-card);
+  border-radius:var(--radius);
+  padding:1rem;
+  box-shadow:var(--shadow);
+  border:1px solid var(--ui-border);
+  transition:transform var(--transition),box-shadow var(--transition);
+}
+
+.card:hover{
+  transform:translateY(-2px);
+}
+
+/* ============================
+   CONTROLS
+   ============================ */
+.controls{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.5rem;
+}
+
+.btn{
+  border:none;
+  background:var(--ui-accent);
+  color:white;
+  padding:.5rem .9rem;
+  border-radius:10px;
+  cursor:pointer;
+  transition:var(--transition);
+}
+
+.btn.secondary{
+  background:transparent;
+  border:1px solid var(--ui-border);
+  color:var(--ui-text);
+}
+
+.btn:hover{
+  opacity:.9;
+}
+
+.btn:focus-visible{
+  outline:3px solid var(--ui-focus);
+}
+
+/* ============================
+   PALETTE SWATCHES
+   ============================ */
+.palette{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.5rem;
+}
+
+.swatch{
+  flex:1;
+  min-width:80px;
+  border-radius:10px;
+  padding:.5rem;
+  cursor:pointer;
+  position:relative;
+  border:2px solid transparent;
+  transition:var(--transition);
+}
+
+.swatch:focus-visible{
+  outline:3px solid var(--ui-focus);
+}
+
+.swatch span{
+  font-size:.75rem;
+  font-weight:600;
+  background:rgba(0,0,0,.3);
+  padding:.15rem .35rem;
+  border-radius:6px;
+}
+
+/* contrast badges */
+.badges{
+  margin-top:.3rem;
+  display:flex;
+  flex-direction:column;
+  gap:.2rem;
+}
+
+.badge{
+  font-size:.65rem;
+  padding:.1rem .3rem;
+  border-radius:6px;
+  background:rgba(0,0,0,.4);
+}
+
+/* ============================
+   PREVIEW
+   ============================ */
+.preview{
+  background:#ffffff;
+  border-radius:10px;
+  padding:1rem;
+  transition:var(--transition);
+}
+
+.preview h1{
+  font-size:1.6rem;
+}
+
+.preview button{
+  padding:.5rem 1rem;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+/* ============================
+   FAVORITES
+   ============================ */
+.favorite{
+  border:1px solid var(--ui-border);
+  border-radius:8px;
+  padding:.5rem;
+  margin-bottom:.4rem;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.favorite button{
+  font-size:.8rem;
+}
+
+/* ============================
+   FOOTER
+   ============================ */
+footer{
+  text-align:center;
+  margin-top:1rem;
+  font-size:.8rem;
+  color:var(--ui-muted);
+}
+
+/* ============================
+   ACCESSIBILITY / MOTION
+   ============================ */
+@media (prefers-reduced-motion:reduce){
+  *{
+    transition:none!important;
+  }
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<header>
+  <h1>Random Aesthetic Generator</h1>
+  <button id="themeToggle" class="btn secondary" aria-label="Toggle dark mode">
+    Toggle Theme
+  </button>
+</header>
+
+<main>
+
+<div class="card">
+  <div class="controls">
+    <button id="shuffleBtn" class="btn">Shuffle</button>
+    <button id="saveBtn" class="btn secondary">Save</button>
+    <button id="copyCssBtn" class="btn secondary">Copy CSS</button>
+    <button id="exportJsonBtn" class="btn secondary">Export JSON</button>
+  </div>
+</div>
+
+<div class="grid">
+
+<div class="card">
+  <h2>Palette</h2>
+  <div id="palette" class="palette" role="list"></div>
+</div>
+
+<div class="card">
+  <h2>Font Pairing</h2>
+  <div id="fontNames"></div>
+  <div id="preview" class="preview">
+    <h1>Preview Heading</h1>
+    <p>Design is intelligence made visible. This preview demonstrates the selected pairing.</p>
+    <button>Sample Button</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Favorites</h2>
+  <div id="favorites"></div>
+</div>
+
+</div>
+
+</main>
+
+<footer>
+Space = Shuffle • S = Save • C = Copy CSS • Static demo project
+</footer>
+
+</div>
+
+<script>
+/* ============================
+   CURATED DATA
+   ============================ */
+
+const curatedPalettes = {
+  Minimal:["#111827","#6b7280","#e5e7eb","#ffffff"],
+  Playful:["#ff6b6b","#ffd93d","#6bcB77","#4d96ff","#843b62"],
+  Bold:["#000000","#ff0033","#ffcc00","#0066ff","#ffffff"]
+};
+
+const curatedFonts = [
+  {heading:"Playfair Display",body:"Source Sans 3"},
+  {heading:"Poppins",body:"Roboto"},
+  {heading:"Montserrat",body:"Source Sans 3"},
+  {heading:"Oswald",body:"Roboto"},
+  {heading:"Merriweather",body:"Source Sans 3"},
+  {heading:"Raleway",body:"Roboto"},
+  {heading:"Inter",body:"Source Sans 3"},
+  {heading:"DM Serif Display",body:"Roboto"},
+];
+
+/* ============================
+   STATE
+   ============================ */
+let state = {
+  palette:curatedPalettes.Minimal,
+  fonts:{heading:"Playfair Display",body:"Source Sans 3"}
+};
+
+/* ============================
+   UTILS
+   ============================ */
+
+// WCAG contrast calculation
+function luminance(hex){
+  const rgb = hex.match(/\w\w/g).map(x=>parseInt(x,16)/255)
+    .map(v=>v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4);
+  return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+}
+
+function contrast(a,b){
+  const L1=luminance(a)+0.05;
+  const L2=luminance(b)+0.05;
+  return L1>L2?L1/L2:L2/L1;
+}
+
+function checkContrast(hex){
+  return {
+    white:contrast(hex,"#ffffff")>=4.5,
+    black:contrast(hex,"#000000")>=4.5
+  };
+}
+
+// Clipboard copy utility
+async function copy(text){
+  try{
+    await navigator.clipboard.writeText(text);
+  }catch{
+    const textarea=document.createElement("textarea");
+    textarea.value=text;
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    textarea.remove();
+  }
+}
+
+/* ============================
+   RANDOM GENERATION
+   ============================ */
+function getRandomPalette(){
+  const values=Object.values(curatedPalettes);
+  return values[Math.floor(Math.random()*values.length)];
+}
+
+function pickFontPair(){
+  return curatedFonts[Math.floor(Math.random()*curatedFonts.length)];
+}
+
+/* ============================
+   APPLY FONTS
+   ============================ */
+function applyFonts(){
+  const id="dynamicFonts";
+  let link=document.getElementById(id);
+  if(link)link.remove();
+
+  const families=[state.fonts.heading,state.fonts.body]
+    .map(f=>f.replace(/ /g,"+"))
+    .join("&family=");
+
+  link=document.createElement("link");
+  link.id=id;
+  link.rel="stylesheet";
+  link.href=`https://fonts.googleapis.com/css2?family=${families}&display=swap`;
+  document.head.appendChild(link);
+
+  const preview=document.getElementById("preview");
+  preview.style.fontFamily=state.fonts.body;
+  preview.querySelector("h1").style.fontFamily=state.fonts.heading;
+
+  document.getElementById("fontNames").textContent =
+    `${state.fonts.heading} + ${state.fonts.body}`;
+}
+
+/* ============================
+   RENDER PALETTE
+   ============================ */
+function renderPalette(){
+  const container=document.getElementById("palette");
+  container.innerHTML="";
+
+  state.palette.forEach(hex=>{
+    const div=document.createElement("button");
+    div.className="swatch";
+    div.style.background=hex;
+    div.setAttribute("aria-label",`Color ${hex}`);
+
+    const label=document.createElement("span");
+    label.textContent=hex;
+
+    const contrastInfo=checkContrast(hex);
+
+    const badges=document.createElement("div");
+    badges.className="badges";
+    badges.innerHTML=`
+      <span class="badge">White ${contrastInfo.white?"✓":"✗"}</span>
+      <span class="badge">Black ${contrastInfo.black?"✓":"✗"}</span>
+    `;
+
+    div.append(label,badges);
+
+    div.onclick=()=>copy(hex);
+
+    container.appendChild(div);
+  });
+}
+
+/* ============================
+   RENDER PREVIEW
+   ============================ */
+function renderPreview(){
+  const preview=document.getElementById("preview");
+  preview.style.color=state.palette[0];
+  preview.querySelector("button").style.background=state.palette[1];
+}
+
+/* ============================
+   FAVORITES STORAGE
+   ============================ */
+function loadFavorites(){
+  return JSON.parse(localStorage.getItem("aesthetic.favorites")||"[]");
+}
+
+function saveFavorite(){
+  const favs=loadFavorites();
+  favs.push(state);
+  localStorage.setItem("aesthetic.favorites",JSON.stringify(favs));
+  renderFavorites();
+}
+
+function deleteFavorite(index){
+  const favs=loadFavorites();
+  favs.splice(index,1);
+  localStorage.setItem("aesthetic.favorites",JSON.stringify(favs));
+  renderFavorites();
+}
+
+function renderFavorites(){
+  const container=document.getElementById("favorites");
+  container.innerHTML="";
+
+  loadFavorites().forEach((fav,i)=>{
+    const div=document.createElement("div");
+    div.className="favorite";
+
+    const apply=document.createElement("button");
+    apply.textContent="Apply";
+    apply.onclick=()=>{
+      state=fav;
+      renderAll();
+    };
+
+    const del=document.createElement("button");
+    del.textContent="Delete";
+    del.onclick=()=>deleteFavorite(i);
+
+    div.append(apply,del);
+    container.appendChild(div);
+  });
+}
+
+/* ============================
+   EXPORT
+   ============================ */
+function exportCSSVars(){
+  const css=state.palette.map((c,i)=>`--color-${i+1}:${c};`).join("\n")
+    +`\n--font-heading:${state.fonts.heading};`
+    +`\n--font-body:${state.fonts.body};`;
+  copy(css);
+}
+
+function exportJSON(){
+  const json=JSON.stringify(state,null,2);
+  copy(json);
+}
+
+/* ============================
+   MAIN RENDER
+   ============================ */
+function renderAll(){
+  applyFonts();
+  renderPalette();
+  renderPreview();
+}
+
+/* ============================
+   EVENTS
+   ============================ */
+document.getElementById("shuffleBtn").onclick=()=>{
+  state.palette=getRandomPalette();
+  state.fonts=pickFontPair();
+  renderAll();
+};
+
+document.getElementById("saveBtn").onclick=saveFavorite;
+document.getElementById("copyCssBtn").onclick=exportCSSVars;
+document.getElementById("exportJsonBtn").onclick=exportJSON;
+
+document.getElementById("themeToggle").onclick=()=>{
+  document.documentElement.classList.toggle("theme-dark");
+  localStorage.setItem(
+    "aesthetic.settings",
+    document.documentElement.classList.contains("theme-dark")?"dark":"light"
+  );
+};
+
+/* Keyboard shortcuts */
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+
+  if(e.code==="Space"){
+    e.preventDefault();
+    document.getElementById("shuffleBtn").click();
+  }
+  if(e.key==="s")saveFavorite();
+  if(e.key==="c")exportCSSVars();
+});
+
+/* ============================
+   INIT
+   ============================ */
+(function init(){
+  const theme=localStorage.getItem("aesthetic.settings");
+  if(theme==="dark")document.documentElement.classList.add("theme-dark");
+
+  renderAll();
+  renderFavorites();
+})();
+
+</script>
+
+</body>
+</html>
